@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mini Shop — Small Amazon-like Demo</title>
+  <style>
+    :root{--accent:#ff6f61;--muted:#666}
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Arial,sans-serif;margin:0;background:#f3f4f6;color:#111}
+    header{background:#fff;display:flex;align-items:center;gap:16px;padding:12px 20px;box-shadow:0 2px 6px rgba(0,0,0,.06);position:sticky;top:0;z-index:10}
+    .brand{font-weight:700;color:var(--accent);font-size:20px}
+    .search{flex:1;display:flex}
+    .search input{flex:1;padding:10px;border:1px solid #ddd;border-right:none;border-radius:6px 0 0 6px}
+    .search button{padding:10px 14px;border:1px solid #ddd;border-left:none;background:#fff;border-radius:0 6px 6px 0;cursor:pointer}
+    nav{display:flex;gap:12px}
+    .container{max-width:1100px;margin:24px auto;padding:0 16px}
+    .hero{display:flex;gap:20px;align-items:center}
+    .hero .left{flex:1}
+    .hero h1{margin:0;font-size:28px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px;margin-top:20px}
+    .card{background:#fff;border-radius:8px;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.05);display:flex;flex-direction:column}
+    .card img{width:100%;height:160px;object-fit:cover;border-radius:6px}
+    .card h3{margin:10px 0 6px;font-size:16px}
+    .price{font-weight:700;color:var(--accent)}
+    .card .actions{margin-top:auto;display:flex;gap:8px}
+    button.btn{flex:1;padding:8px;border-radius:6px;border:none;cursor:pointer}
+    .btn.primary{background:var(--accent);color:#fff}
+    .btn.ghost{background:#f6f6f6}
+    .side{width:320px}
+    .layout{display:grid;grid-template-columns:1fr 320px;gap:18px}
+
+    /* cart panel */
+    .cart-panel{background:#fff;padding:12px;border-radius:8px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+    .cart-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px dashed #eee}
+    .cart-item img{width:56px;height:56px;object-fit:cover;border-radius:6px}
+
+    /* modal */
+    .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center}
+    .modal{background:#fff;padding:18px;border-radius:10px;max-width:720px;width:96%}
+
+    /* signup small form */
+    form input,form textarea,input[type=file]{width:100%;padding:8px;margin:8px 0;border-radius:6px;border:1px solid #ddd}
+    small{color:var(--muted)}
+
+    footer{padding:20px;text-align:center;color:var(--muted);font-size:14px}
+
+    @media(max-width:900px){.layout{grid-template-columns:1fr}.side{width:100%}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">MiniShop</div>
+    <div class="search">
+      <input id="searchInput" placeholder="Search products, brands..." />
+      <button id="searchBtn">Search</button>
+    </div>
+    <nav>
+      <button id="openSignup" class="btn ghost">Sign up</button>
+      <button id="openCart" class="btn">Cart (<span id="cartCount">0</span>)</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="left">
+        <h1>Small Amazon-like store — Demo</h1>
+        <p>Create product listings, add to cart, and collect leads (signup) — smaller & simple.</p>
+      </div>
+      <div class="right side">
+        <div class="cart-panel">
+          <h3>Your Cart</h3>
+          <div id="cartList"></div>
+          <div style="margin-top:12px;display:flex;gap:8px">
+            <button id="checkoutBtn" class="btn primary">Checkout</button>
+            <button id="clearCart" class="btn ghost">Clear</button>
+          </div>
+        </div>
+        <div style="height:16px"></div>
+        <div class="cart-panel">
+          <h4>Quick Add Product (for admin/demo)</h4>
+          <input id="pTitle" placeholder="Product title" />
+          <input id="pPrice" placeholder="Price (INR)" type="number" />
+          <input id="pImage" type="file" accept="image/*" />
+          <button id="addProduct" class="btn">Add Product</button>
+          <small>Products added here are saved in your browser (localStorage) for demo purposes.</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="layout" style="margin-top:18px">
+      <div>
+        <div class="grid" id="productGrid"></div>
+      </div>
+
+      <aside class="side">
+        <div class="cart-panel">
+          <h3>Leads</h3>
+          <div id="leadsList">No leads yet</div>
+          <div style="margin-top:8px">
+            <button id="exportLeads" class="btn">Export CSV</button>
+            <button id="clearLeads" class="btn ghost">Clear Leads</button>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+  </main>
+
+  <footer>MiniShop — demo created for you. Want server-side saving? I can add PHP/MySQL or Google Sheets integration.</footer>
+
+  <!-- modal: signup -->
+  <div id="modalSignup" class="modal-backdrop">
+    <div class="modal">
+      <h3>Sign up / Lead capture</h3>
+      <form id="leadForm">
+        <label>Full name</label>
+        <input id="leadName" required />
+        <label>Email</label>
+        <input id="leadEmail" type="email" required />
+        <label>Phone</label>
+        <input id="leadPhone" required />
+        <label>Message</label>
+        <textarea id="leadMsg" rows="3"></textarea>
+        <label>Upload picture (optional)</label>
+        <input id="leadPhoto" type="file" accept="image/*" />
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button type="submit" class="btn primary">Save Lead</button>
+          <button type="button" id="closeSignup" class="btn ghost">Close</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- modal: product detail -->
+  <div id="modalProduct" class="modal-backdrop">
+    <div class="modal" id="productDetail"></div>
+  </div>
+
+  <script>
+    // --- demo data and persistence ---
+    const STORAGE = {
+      PRODUCTS: 'minishop_products_v1',
+      CART: 'minishop_cart_v1',
+      LEADS: 'minishop_leads_v1'
+    }
+
+    // seed products if none
+    const seedProducts = [
+      {id:1,title:'Classic T-shirt',price:499,image:'https://images.unsplash.com/photo-1520975915974-3a1b5b1d1d6c?auto=format&fit=crop&w=800&q=60'},
+      {id:2,title:'Wireless Earbuds',price:1299,image:'https://images.unsplash.com/photo-1585386959984-a415522c1f06?auto=format&fit=crop&w=800&q=60'},
+      {id:3,title:'Coffee Mug',price:249,image:'https://images.unsplash.com/photo-1523986371872-9d3ba2e2f642?auto=format&fit=crop&w=800&q=60'}
+    ]
+
+    function load(key, fallback){
+      try{return JSON.parse(localStorage.getItem(key)) || fallback}catch(e){return fallback}
+    }
+    function save(key, val){localStorage.setItem(key, JSON.stringify(val))}
+
+    let products = load(STORAGE.PRODUCTS, null)
+    if(!products){products = seedProducts; save(STORAGE.PRODUCTS, products)}
+    let cart = load(STORAGE.CART, [])
+    let leads = load(STORAGE.LEADS, [])
+
+    // --- render products ---
+    const grid = document.getElementById('productGrid')
+    function renderProducts(list){
+      grid.innerHTML = ''
+      list.forEach(p=>{
+        const el = document.createElement('div'); el.className='card'
+        el.innerHTML = `
+          <img src="${p.image}" alt="${p.title}" />
+          <h3>${p.title}</h3>
+          <div class="price">₹ ${p.price}</div>
+          <div class="actions">
+            <button class="btn" onclick='viewProduct(${p.id})'>View</button>
+            <button class="btn primary" onclick='addToCart(${p.id})'>Add to cart</button>
+          </div>`
+        grid.appendChild(el)
+      })
+    }
+    renderProducts(products)
+
+    // --- product detail modal ---
+    const modalProduct = document.getElementById('modalProduct')
+    function viewProduct(id){
+      const p = products.find(x=>x.id===id)
+      document.getElementById('productDetail').innerHTML = `
+        <div style="display:flex;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:220px"><img src="${p.image}" style="width:100%;height:320px;object-fit:cover;border-radius:8px"/></div>
+          <div style="flex:1;min-width:220px">
+            <h2>${p.title}</h2>
+            <p class="price">₹ ${p.price}</p>
+            <p>Short description — demo product.</p>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button class="btn primary" onclick='addToCart(${p.id}); closeModal("modalProduct");'>Add to cart</button>
+              <button class="btn ghost" onclick='closeModal("modalProduct")'>Close</button>
+            </div>
+          </div>
+        </div>`
+      openModal('modalProduct')
+    }
+
+    // --- cart functions ---
+    function addToCart(id){
+      const item = products.find(p=>p.id===id)
+      const found = cart.find(c=>c.id===id)
+      if(found) found.qty++
+      else cart.push({id:item.id,title:item.title,price:item.price,image:item.image,qty:1})
+      save(STORAGE.CART, cart)
+      renderCart()
+      flash('Added to cart')
+    }
+    function renderCart(){
+      const list = document.getElementById('cartList')
+      list.innerHTML = ''
+      if(cart.length===0){list.innerHTML='<small>Cart is empty</small>'}
+      else{
+        cart.forEach(ci=>{
+          const d = document.createElement('div'); d.className='cart-item'
+          d.innerHTML = `<img src="${ci.image}"/><div style="flex:1"><strong>${ci.title}</strong><div>₹ ${ci.price} x ${ci.qty}</div></div><div><button onclick='removeOne(${ci.id})' class='btn ghost'>-</button></div>`
+          list.appendChild(d)
+        })
+      }
+      document.getElementById('cartCount').textContent = cart.reduce((s,i)=>s+i.qty,0)
+    }
+    function removeOne(id){
+      const idx = cart.findIndex(c=>c.id===id)
+      if(idx>-1){cart[idx].qty--; if(cart[idx].qty<=0)cart.splice(idx,1)}
+      save(STORAGE.CART,cart); renderCart()
+    }
+    document.getElementById('clearCart').onclick = ()=>{cart=[];save(STORAGE.CART,cart);renderCart()}
+    document.getElementById('checkoutBtn').onclick = ()=>{
+      if(cart.length===0) return flash('Cart empty')
+      // for demo, open signup modal as checkout step
+      openModal('modalSignup')
+    }
+
+    // --- add product via file input (client-side only) ---
+    document.getElementById('addProduct').onclick = async ()=>{
+      const title = document.getElementById('pTitle').value.trim();
+      const price = Number(document.getElementById('pPrice').value||0)
+      const file = document.getElementById('pImage').files[0]
+      if(!title||!price) return flash('Please add title and price')
+      let src = 'https://via.placeholder.com/600x400?text=Product'
+      if(file){ src = await readFileAsDataURL(file) }
+      const id = Date.now()
+      products.push({id,title,price,image:src})
+      save(STORAGE.PRODUCTS,products)
+      renderProducts(products)
+      document.getElementById('pTitle').value=''
+      document.getElementById('pPrice').value=''
+      document.getElementById('pImage').value=''
+      flash('Product added')
+    }
+
+    function readFileAsDataURL(f){return new Promise(res=>{const r=new FileReader();r.onload=e=>res(e.target.result);r.readAsDataURL(f)})}
+
+    // --- signup modal + leads storage ---
+    const modalSignup = document.getElementById('modalSignup')
+    document.getElementById('openSignup').onclick = ()=>openModal('modalSignup')
+    document.getElementById('closeSignup').onclick = ()=>closeModal('modalSignup')
+    document.getElementById('leadForm').onsubmit = async (e)=>{
+      e.preventDefault()
+      const name = document.getElementById('leadName').value.trim()
+      const email = document.getElementById('leadEmail').value.trim()
+      const phone = document.getElementById('leadPhone').value.trim()
+      const msg = document.getElementById('leadMsg').value.trim()
+      const photoFile = document.getElementById('leadPhoto').files[0]
+      let photo = ''
+      if(photoFile) photo = await readFileAsDataURL(photoFile)
+      const lead = {id:Date.now(),name,email,phone,msg,photo,created:new Date().toISOString()}
+      leads.push(lead); save(STORAGE.LEADS,leads)
+      renderLeads()
+      closeModal('modalSignup')
+      flash('Lead saved')
+      // optionally clear cart after checkout
+      cart = []; save(STORAGE.CART,cart); renderCart()
+    }
+
+    function renderLeads(){
+      const el = document.getElementById('leadsList')
+      if(leads.length===0){el.innerHTML='No leads yet'}
+      else{
+        el.innerHTML = leads.slice().reverse().map(l=>`<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed #eee"><div style="width:48px;height:48px;border-radius:6px;overflow:hidden"><img src="${l.photo||'https://via.placeholder.com/48'}" style="width:100%;height:100%;object-fit:cover"/></div><div style="flex:1"><strong>${escapeHtml(l.name)}</strong><div style="font-size:12px;color:${'--muted'}">${l.email} • ${l.phone}</div></div></div>`).join('')
+      }
+    }
+
+    document.getElementById('exportLeads').onclick = ()=>{
+      if(leads.length===0) return flash('No leads')
+      const rows = [['id','name','email','phone','message','created']]
+      leads.forEach(l=>rows.push([l.id,l.name,l.email,l.phone, (l.msg||'').replace(/
+/g,' '),l.created]))
+      const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('
+')
+      const blob = new Blob([csv],{type:'text/csv'})
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a'); a.href=url; a.download='leads.csv'; a.click(); URL.revokeObjectURL(url)
+    }
+    document.getElementById('clearLeads').onclick = ()=>{if(confirm('Clear all leads?')){leads=[];save(STORAGE.LEADS,leads);renderLeads()}}
+
+    // --- modal helpers ---
+    function openModal(id){document.getElementById(id).style.display='flex'}
+    function closeModal(id){document.getElementById(id).style.display='none'}
+
+    // --- flash message ---
+    function flash(msg){
+      const f = document.createElement('div')
+      f.textContent = msg
+      f.style = 'position:fixed;right:20px;bottom:20px;background:#111;color:#fff;padding:10px 14px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.2)'
+      document.body.appendChild(f)
+      setTimeout(()=>f.remove(),2200)
+    }
+
+    // --- simple search ---
+    document.getElementById('searchBtn').onclick = ()=>{
+      const q = document.getElementById('searchInput').value.trim().toLowerCase()
+      if(!q){renderProducts(products); return}
+      renderProducts(products.filter(p=>p.title.toLowerCase().includes(q)))
+    }
+
+    // helpers
+    function escapeHtml(s){return (s+'').replace(/[&<>\"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]})}
+
+    // init
+    renderCart(); renderLeads();
+
+    // expose a couple functions for inline handlers
+    window.addToCart = addToCart; window.viewProduct = viewProduct; window.openModal = openModal; window.closeModal = closeModal
+  </script>
+</body>
+</html>
